@@ -1,102 +1,67 @@
-# 🕷️ Zendriver Passive Scraping Example
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+# Zendriver Example
 
-An example project demonstrating how to do passive web scraping with [Zendriver](https://github.com/stephanlensky/zendriver) using the Chrome DevTools Protocol (CDP). Instead of actively fetching pages, this approach listens to network events as they happen in a real browser session — intercepting XHR/JSON responses and parsing HTML without triggering additional requests.
+A passive web scraper built on [Zendriver](https://github.com/cdpdriver/zendriver) and the Chrome DevTools Protocol. You use the browser as normal, and the scraper reads the JSON responses and page content in the background.
 
-## ✨ Features
+## What it shows
 
-- 🕵️ **Passive Scraping**: Intercepts network traffic passively via CDP events rather than driving requests
-- 🌐 **XHR Interception**: Captures JSON API responses using `Network.requestWillBeSent` hooks
-- 📄 **HTML Parsing**: Queries live page DOM via CSS selectors
-- 🔁 **URL Change Detection**: Monitors tab navigation to trigger page-specific logic
-- 📦 **Modern Dependency Management**: Powered by `uv` for lightning-fast package management
-- 🛠️ **Linting & Formatting**: Pre-configured with `ruff`
+Most scrapers drive the browser: they click, wait, and parse. This one only listens. The Chrome DevTools Protocol, or CDP, sends an event for each network request, so the scraper can read every JSON response that the page itself loads:
 
-## 🚀 Quick Start
+1. On `Network.requestWillBeSent`, the scraper notes the ID of each request with `Accept: application/json`.
+2. On `Network.loadingFinished`, it fetches the body of a noted request with `Network.getResponseBody` and prints it.
+3. A loop watches `tab.url`. When the page changes to a known URL, it reads the HTML with a CSS selector.
 
-### Prerequisites
+The page does the requests, with its own cookies and headers. The scraper never sends one.
 
-- Python 3.14+
-- [Mise](https://mise.jdx.dev/) - Tool version manager
-- Google Chrome installed at `/usr/bin/google-chrome-stable`
+A request ID stays in a `TTLCache` for 30 seconds, so the IDs of requests that never finish do not pile up.
 
-### Installation
+## Run it
 
-1. **Clone the repository**:
+1. Install [mise](https://mise.jdx.dev/getting-started.html) and Chrome or Chromium.
+2. Install the tools and dependencies, then start the scraper:
+
    ```bash
-   git clone https://github.com/tabmadi/zendriver-example.git
+   git clone git@github.com:tabmadi/zendriver-example.git
    cd zendriver-example
-   ```
-
-2. **Setup environment**:
-   ```bash
-   # Install mise (if not already installed)
-   curl https://mise.run | sh
-
-   # Install configured tools (python, uv, ruff)
    mise install
-
-   # Set up Python virtual environment and dependencies
-   uv venv
-   uv sync
+   mise run setup
+   mise run run
    ```
 
-## 🏃‍♂️ Usage
+3. A browser opens on `https://httpbin.org/`, and the scraper prints the page title. Click an endpoint in the page and run it. The scraper prints each JSON response.
 
-Run the scraper with:
+| Variable | Description | Default |
+| --- | --- | --- |
+| `CHROME_PATH` | The Chrome or Chromium binary | the one that Zendriver finds |
 
-```bash
-uv run src/main.py
-```
+The browser profile is in `~/.config/google-chrome-nodriver`, so a sign-in stays between runs.
 
-The script opens `https://httpbin.org/` in a Chrome instance and demonstrates:
-- Intercepting outbound requests that expect a JSON response and printing the response body
-- Parsing an HTML element from the page using a CSS selector
+## How it works
 
-## 🛠️ Development
+| Function in [`src/main.py`](src/main.py) | Does |
+| --- | --- |
+| `on_request` | Notes the ID of each JSON request |
+| `on_loading_finished` | Fetches and prints the body of a noted request |
+| `parse_html` | Prints the text of the `.title` element |
+| `start` | Starts the browser, adds the two CDP handlers, and watches the URL |
 
-### 🔧 Development Tools
+## What is deliberately missing
 
-- **Python**: The core programming language (version specified in `.tool-versions`).
-- **UV**: An extremely fast Python package and project manager, replacing `pip`, `pip-tools`, and `poetry`.
-- **Ruff**: An extremely fast Python linter and code formatter, written in Rust.
-- **Mise**: Ensures consistent tool versions (python, uv, ruff) across different environments.
+- **Storage**: the scraper prints. A real collector writes to a file or a queue.
+- **Page rules**: only one URL has an HTML parser. A real collector maps each URL pattern to its own parser.
+- **A stop condition**: the loop runs until you stop the process.
 
-### 🪝 Git Hooks & Conventional Commits
+## Tasks
 
-This project uses **Lefthook** for Git hooks and follows **Conventional Commits**.
-- **Commit-msg**: Validates commit messages using `cog verify`.
-- **Pre-push**: Runs checks before pushing to the remote repository.
+| Task | Does |
+| --- | --- |
+| `mise run setup` | Installs the locked dependencies and the git hooks |
+| `mise run run` | Opens the browser and prints what the scraper reads |
+| `mise run lint` | Runs `lint:py`, `lint:md`, and `lint:secrets` |
+| `mise run format` | Applies every formatter |
+| `mise run test` | Runs the tests |
+| `mise run check` | Runs `lint` and `test`. Run it before you finish a change |
+| `mise run ci` | Runs exactly what CI runs. The `pre-push` hook runs it too |
 
-## 📁 Project Structure
+## License
 
-```
-.
-├── .github/
-│   ├── ISSUE_TEMPLATE/    # Structured issue templates
-│   └── act/               # Local CI testing configuration
-├── scripts/               # Helper scripts
-├── src/                   # Source code
-│   └── main.py            # Scraper entry point
-├── .lefthook.yml          # Git hooks configuration
-├── .tool-versions         # Mise tool versions
-├── LICENSE                # Apache License 2.0
-├── pyproject.toml         # Python project configuration and dependencies
-├── README.md              # You are here! 📍
-├── SECURITY.md            # Security policy
-└── mise.toml              # Mise tasks configuration
-```
-
-## 💡 How It Works
-
-The scraper registers a CDP event handler on `Network.requestWillBeSent`. For every outgoing request with `Accept: application/json`, it waits briefly and then fetches the response body via `Network.getResponseBody`. HTML content is scraped by querying CSS selectors on the live tab DOM.
-
-A passive loop monitors `tab.url` for changes, triggering page-specific parsing logic whenever navigation occurs — allowing the browser to be used normally while scraping runs in the background.
-
-## 📄 License
-
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
-
----
-
-**Happy scraping! 🎉**
+Apache License 2.0. See [LICENSE](LICENSE).

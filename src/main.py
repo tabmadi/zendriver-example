@@ -1,6 +1,7 @@
 """Minimal data collector."""
 
 import asyncio
+import os
 from pathlib import Path
 
 import zendriver as zd
@@ -46,7 +47,8 @@ async def parse_html(tab: zd.Tab) -> None:
 async def start() -> None:
     """Start a browser, open a page, then keep the collector alive."""
     browser = await zd.start(
-        browser_executable_path="/usr/bin/google-chrome-stable",
+        # None lets Zendriver find an installed Chrome or Chromium.
+        browser_executable_path=os.environ.get("CHROME_PATH"),
         user_data_dir=str(Path.home() / ".config" / "google-chrome-nodriver"),
     )
 
